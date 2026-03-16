@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ER/EN | Minecraft Server List</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap');
+        
+        :root {
+            --primary: #3b82f6;
+            --bg: #0b0f1a;
+            --card: rgba(22, 30, 46, 0.8);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: var(--card);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .server-banner {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 16px;
+            background: #1e293b;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            backdrop-filter: blur(8px);
+        }
+
+        .modal.active { display: flex; }
+
+        /* Panel Görünürlük Yönetimi */
+        #adminPanel, #ownerPanel, .main-content { display: none; }
+        
+        body.view-home .main-content { display: block; }
+        body.view-admin #adminPanel { display: block; }
+        body.view-owner #ownerPanel { display: block; }
+
+        .sidebar-item.active {
+            background: rgba(59, 130, 246, 0.1);
+            color: #3b82f6;
+            border-right: 4px solid #3b82f6;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            padding: 1rem 2rem;
+            border-radius: 1rem;
+            font-weight: bold;
+            z-index: 2000;
+            display: none;
+            animation: slideUp 0.3s ease-out;
+            color: white;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        tr.server-row:hover {
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="min-h-screen view-home">
+
+    <!-- Navbar -->
+    <nav class="glass-card sticky top-0 z-50 px-6 py-4 border-b border-white/5">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-4 cursor-pointer" onclick="goToView('home')">
+                <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-2.5 rounded-xl">
+                    <i class="fas fa-cubes text-xl text-white"></i>
+                </div>
+                <h1 class="text-2xl font-black tracking-tighter text-white uppercase">ER<span class="text-blue-500">/</span>EN</h1>
+            </div>
+            
+            <div class="flex items-center space-x-4 lg:space-x-8 text-sm font-bold uppercase">
+                <button onclick="goToView('home')" class="text-blue-400 hidden sm:block">Sunucular</button>
+                <!-- Admin ve Sahibi Girişi İçin Ana Buton -->
+                <button id="loginBtn" class="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl flex items-center transition border border-white/10 shadow-lg">
+                    <i class="fas fa-user-shield mr-2"></i> Yönetim Paneli
+                </button>
+                <button id="addBtn" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-xl font-bold transition shadow-lg shadow-blue-600/20 active:scale-95">
+                    Sunucu Ekle
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Ana İçerik (Liste) -->
+    <div class="main-content">
+        <header class="max-w-7xl mx-auto px-6 py-20 text-center">
+            <h2 class="text-6xl font-black mb-4 uppercase tracking-tighter">Sunucu <span class="text-blue-500">Listesi</span></h2>
+            <p class="text-slate-400 text-lg">Gerçek zamanlı sıralama ve oyuncu oylamaları.</p>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-6 pb-20">
+            <div class="glass-card rounded-[2rem] overflow-hidden shadow-2xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900/50 text-slate-500 uppercase text-[10px] tracking-widest font-black">
+                                <th class="px-8 py-6">Sıra</th>
+                                <th class="px-8 py-6">Sunucu Bilgisi</th>
+                                <th class="px-8 py-6">Kategori</th>
+                                <th class="px-8 py-6">Puan</th>
+                                <th class="px-8 py-6 text-right">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody id="server-list-body" class="divide-y divide-white/5">
+                            <!-- JS ile doldurulur -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="min-h-[calc(100vh-80px)]">
+        <div class="flex h-full min-h-[calc(100vh-80px)]">
+            <aside class="w-72 border-r border-white/5 bg-[#0b0f1a] p-6 flex flex-col">
+                <div class="mb-8">
+                    <div class="bg-blue-500/10 text-blue-500 p-4 rounded-2xl border border-blue-500/20">
+                        <div class="text-[10px] font-black uppercase opacity-60">Yetki Seviyesi</div>
+                        <div class="font-bold">Global Yönetici</div>
+                    </div>
+                </div>
+                <nav class="flex-1 space-y-1">
+                    <div class="text-[10px] font-black text-slate-600 uppercase px-4 mb-2">Genel Yönetim</div>
+                    <button class="sidebar-item active w-full text-left px-4 py-3 rounded-xl flex items-center font-bold text-sm">
+                        <i class="fas fa-check-circle mr-3"></i> Başvuruları Yönet
+                    </button>
+                </nav>
+                <button onclick="goToView('home')" class="w-full bg-red-500/10 text-red-500 p-4 rounded-xl font-black uppercase text-xs hover:bg-red-500 hover:text-white transition">Güvenli Çıkış</button>
+            </aside>
+            <main class="flex-1 p-12 bg-[#080b14] overflow-y-auto">
+                <h3 class="text-3xl font-black uppercase mb-8">Onay Bekleyen Başvurular</h3>
+                <div id="pending-list" class="space-y-4"></div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Owner Panel -->
+    <div id="ownerPanel" class="min-h-[calc(100vh-80px)]">
+        <div class="flex h-full min-h-[calc(100vh-80px)]">
+            <aside class="w-72 border-r border-white/5 bg-[#0b0f1a] p-6 flex flex-col">
+                <div class="mb-8">
+                    <div class="bg-green-500/10 text-green-500 p-4 rounded-2xl border border-green-500/20">
+                        <div class="text-[10px] font-black uppercase opacity-60">Kontrol Paneli</div>
+                        <div id="ownerPanelTitle" class="font-bold">Sunucum</div>
+                    </div>
+                </div>
+                <nav class="flex-1 space-y-1">
+                    <button class="sidebar-item active w-full text-left px-4 py-3 rounded-xl flex items-center font-bold text-sm">
+                        <i class="fas fa-pen-fancy mr-3"></i> Bilgileri Düzenle
+                    </button>
+                </nav>
+                <button onclick="goToView('home')" class="w-full bg-red-500/10 text-red-500 p-4 rounded-xl font-black uppercase text-xs hover:bg-red-500 hover:text-white transition">Güvenli Çıkış</button>
+            </aside>
+            <main class="flex-1 p-12 bg-[#080b14] overflow-y-auto">
+                <h3 class="text-3xl font-black uppercase mb-8">Sunucu Ayarları</h3>
+                <div class="glass-card p-8 rounded-3xl max-w-2xl">
+                    <form id="ownerForm" class="space-y-6">
+                        <input type="hidden" id="ownerId">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Banner Resim URL</label>
+                            <input type="url" id="ownerBanner" placeholder="https://..." class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Tanıtım Açıklaması</label>
+                            <textarea id="ownerDesc" rows="5" placeholder="Sunucunuzu tanıtın..." class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-blue-500"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 py-4 rounded-xl font-black uppercase hover:bg-blue-500 transition">Kaydet ve Yayınla</button>
+                    </form>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modallar -->
+    <div id="modalAdd" class="modal">
+        <div class="glass-card w-full max-w-xl p-10 rounded-[2rem] relative">
+            <button onclick="closeModal('modalAdd')" class="absolute top-6 right-6 text-slate-500 hover:text-white"><i class="fas fa-times"></i></button>
+            <h3 class="text-3xl font-black mb-6 uppercase">Sunucu Başvurusu</h3>
+            <form id="addForm" class="grid grid-cols-2 gap-4">
+                <input type="text" id="addName" placeholder="Sunucu Adı" required class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3">
+                <input type="text" id="addIp" placeholder="IP Adresi (play.example.com)" required class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3">
+                <input type="text" id="addCat" placeholder="Kategori" required class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3">
+                <input type="password" id="addSecret" placeholder="Yönetim Şifreniz" required class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3">
+                <button type="submit" class="col-span-2 bg-blue-600 py-4 rounded-xl font-black uppercase hover:bg-blue-500 transition">Başvuruyu Gönder</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sunucu Detay Modalı -->
+    <div id="modalDetail" class="modal">
+        <div class="glass-card w-full max-w-2xl p-0 rounded-[2.5rem] overflow-hidden relative">
+            <button onclick="closeModal('modalDetail')" class="absolute top-6 right-6 z-10 bg-black/50 w-10 h-10 rounded-full text-white hover:bg-blue-600"><i class="fas fa-times"></i></button>
+            <div id="detailContent">
+                <!-- Dinamik olarak doldurulur -->
+            </div>
+        </div>
+    </div>
+
+    <div id="modalVote" class="modal">
+        <div class="glass-card w-full max-w-sm p-8 rounded-3xl text-center">
+            <h3 id="voteTitle" class="text-2xl font-black mb-6 uppercase">OY VER</h3>
+            <input type="text" id="voteNick" placeholder="Minecraft Nickname" class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 mb-4 outline-none">
+            <button id="voteSubmit" class="w-full bg-blue-600 py-4 rounded-xl font-black uppercase">Oyu Gönder</button>
+            <button onclick="closeModal('modalVote')" class="mt-4 text-slate-500 text-sm font-bold">İptal Et</button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast shadow-2xl"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'minecraft-list-v2';
+
+        let currentUser = null;
+        let selectedServerId = null;
+        let allServers = [];
+
+        window.goToView = (view) => {
+            document.body.className = "min-h-screen view-" + view;
+            window.scrollTo(0, 0);
+        };
+
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) { console.error("Auth:", err); }
+        };
+        initAuth();
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                initDefaults().then(() => startSync());
+            }
+        });
+
+        async function initDefaults() {
+            const ref = collection(db, 'artifacts', appId, 'public', 'data', 'servers');
+            const unsub = onSnapshot(ref, (snap) => {
+                if (snap.empty) {
+                    addDoc(ref, {
+                        name: "DoraMC",
+                        ip: "oyna.doramc.com",
+                        category: "Survival",
+                        votes: 120,
+                        status: "approved",
+                        secret: "doramc123",
+                        banner: "https://images.unsplash.com/photo-1587573089734-09cb99c5a0bb?q=80&w=1200",
+                        description: "Türkiye'nin en gelişmiş survival sunucusu. Özel sistemler ve lag-sız oyun keyfi!",
+                        createdAt: Date.now()
+                    });
+                }
+                unsub();
+            }, (err) => {});
+        }
+
+        function startSync() {
+            const ref = collection(db, 'artifacts', appId, 'public', 'data', 'servers');
+            onSnapshot(ref, (snap) => {
+                const approved = [];
+                const pending = [];
+                allServers = [];
+                snap.forEach(d => {
+                    const data = { id: d.id, ...d.data() };
+                    allServers.push(data);
+                    if (data.status === "approved") approved.push(data);
+                    else pending.push(data);
+                });
+                renderMainList(approved.sort((a,b) => (b.votes || 0) - (a.votes || 0)));
+                renderPendingList(pending);
+            }, (err) => console.error("Sync:", err));
+        }
+
+        function renderMainList(list) {
+            const tbody = document.getElementById('server-list-body');
+            tbody.innerHTML = list.map((s, i) => `
+                <tr class="server-row group transition border-white/5" onclick="window.openDetail('${s.id}')">
+                    <td class="px-8 py-10 font-black text-2xl ${i < 3 ? 'text-blue-500' : 'text-slate-700'}">#${i+1}</td>
+                    <td class="px-8 py-10">
+                        <div class="flex items-center space-x-5">
+                            <div class="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center font-black text-blue-500 border border-white/5 text-xl">${s.name[0]}</div>
+                            <div>
+                                <div class="font-black text-lg text-white group-hover:text-blue-400 transition">${s.name}</div>
+                                <div class="text-xs text-slate-500 font-bold tracking-widest">${s.ip}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-8 py-10">
+                        <span class="bg-blue-500/10 text-blue-500 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border border-blue-500/20">${s.category}</span>
+                    </td>
+                    <td class="px-8 py-10">
+                        <div class="text-2xl font-black">${s.votes || 0}</div>
+                        <div class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Puan</div>
+                    </td>
+                    <td class="px-8 py-10 text-right">
+                        <button onclick="event.stopPropagation(); window.openVote('${s.id}', '${s.name}')" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-black text-xs uppercase shadow-xl shadow-blue-600/20 active:scale-95">OY VER</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPendingList(list) {
+            const container = document.getElementById('pending-list');
+            if(list.length === 0) { container.innerHTML = '<div class="text-slate-500 font-bold p-12 glass-card rounded-3xl text-center">Şu an onay bekleyen bir başvuru yok.</div>'; return; }
+            container.innerHTML = list.map(s => `
+                <div class="glass-card p-6 rounded-2xl flex justify-between items-center border border-yellow-500/10">
+                    <div>
+                        <div class="font-black text-white text-lg">${s.name}</div>
+                        <div class="text-xs text-slate-400 font-bold uppercase">${s.ip} • ${s.category}</div>
+                        <div class="text-[10px] text-blue-500 mt-1 font-bold">Giriş Şifresi: ${s.secret}</div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="window.adminApprove('${s.id}')" class="bg-green-600 text-white px-5 py-2 rounded-xl font-black text-[10px] uppercase hover:bg-green-500">Onayla</button>
+                        <button onclick="window.adminDelete('${s.id}')" class="bg-red-500/10 text-red-500 px-5 py-2 rounded-xl font-black text-[10px] uppercase hover:bg-red-500 hover:text-white">Sil</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.openDetail = (id) => {
+            const s = allServers.find(x => x.id === id);
+            if(!s) return;
+            const content = document.getElementById('detailContent');
+            content.innerHTML = `
+                <div class="relative h-48">
+                    <img src="${s.banner || 'https://images.unsplash.com/photo-1587573089734-09cb99c5a0bb?q=80&w=1200'}" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#0b0f1a] to-transparent"></div>
+                </div>
+                <div class="p-10 -mt-12 relative">
+                    <div class="flex justify-between items-end mb-8">
+                        <div>
+                            <span class="bg-blue-600 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest">${s.category}</span>
+                            <h2 class="text-4xl font-black text-white mt-3 uppercase">${s.name}</h2>
+                            <p class="text-blue-400 font-bold text-sm tracking-wider mt-1">${s.ip}</p>
+                        </div>
+                        <div class="text-center bg-white/5 p-4 rounded-3xl border border-white/10">
+                            <div class="text-3xl font-black text-white">${s.votes || 0}</div>
+                            <div class="text-[9px] font-bold text-slate-500 uppercase">Toplam Puan</div>
+                        </div>
+                    </div>
+                    <div class="space-y-6">
+                        <div class="text-slate-300 leading-relaxed">${s.description || 'Bu sunucu için henüz açıklama eklenmemiş.'}</div>
+                        <div class="pt-6 border-t border-white/5 flex gap-4">
+                            <button onclick="window.openVote('${s.id}', '${s.name}')" class="flex-1 bg-blue-600 py-4 rounded-2xl font-black uppercase text-sm shadow-lg shadow-blue-600/20">Oy Ver</button>
+                            <button onclick="navigator.clipboard.writeText('${s.ip}'); alert('IP başarıyla kopyalandı!')" class="flex-1 bg-slate-800 py-4 rounded-2xl font-black uppercase text-sm"><i class="fas fa-copy mr-2"></i> IP Kopyala</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('modalDetail').classList.add('active');
+        };
+
+        // PANEL GİRİŞ MANTIĞI (SORUN BURADAYDI)
+        document.getElementById('loginBtn').onclick = () => {
+            const pass = prompt("Yönetim Şifresini Girin:\n(Admin: eren123)");
+            if (!pass) return;
+
+            if (pass === "eren123") {
+                goToView('admin');
+                showToast("Admin girişi başarılı. Hoş geldin!");
+                return;
+            }
+
+            const found = allServers.find(s => s.secret === pass);
+            if (found) {
+                document.getElementById('ownerId').value = found.id;
+                document.getElementById('ownerPanelTitle').innerText = found.name;
+                document.getElementById('ownerBanner').value = found.banner || '';
+                document.getElementById('ownerDesc').value = found.description || '';
+                goToView('owner');
+                showToast(`${found.name} paneline giriş yapıldı.`);
+            } else {
+                showToast("Hatalı şifre girdiniz!", true);
+            }
+        };
+
+        document.getElementById('addForm').onsubmit = async (e) => {
+            e.preventDefault();
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'servers'), {
+                name: document.getElementById('addName').value,
+                ip: document.getElementById('addIp').value,
+                category: document.getElementById('addCat').value,
+                secret: document.getElementById('addSecret').value,
+                status: "pending",
+                votes: 0,
+                createdAt: Date.now()
+            });
+            showToast("Başvuru gönderildi. Onaylanınca listede görünecek.");
+            closeModal('modalAdd');
+            e.target.reset();
+        };
+
+        document.getElementById('ownerForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('ownerId').value;
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', id), {
+                banner: document.getElementById('ownerBanner').value,
+                description: document.getElementById('ownerDesc').value
+            });
+            showToast("Sunucu bilgileri güncellendi.");
+        };
+
+        document.getElementById('voteSubmit').onclick = async () => {
+            const nick = document.getElementById('voteNick').value;
+            if(!nick) return showToast("Nickname girmeniz gerekiyor.", true);
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', selectedServerId), { votes: increment(1) });
+            showToast("Teşekkürler! Oyunuz sisteme işlendi.");
+            closeModal('modalVote');
+            closeModal('modalDetail');
+            document.getElementById('voteNick').value = "";
+        };
+
+        window.openVote = (id, name) => {
+            selectedServerId = id;
+            document.getElementById('voteTitle').innerText = name;
+            document.getElementById('modalVote').classList.add('active');
+        };
+        window.adminApprove = async (id) => {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', id), { status: "approved" });
+            showToast("Sunucu başarıyla onaylandı.");
+        };
+        window.adminDelete = async (id) => {
+            if(confirm("Bu başvuruyu kalıcı olarak silmek istiyor musunuz?")) {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'servers', id));
+                showToast("Başvuru silindi.");
+            }
+        };
+        window.closeModal = (id) => document.getElementById(id).classList.remove('active');
+        document.getElementById('addBtn').onclick = () => document.getElementById('modalAdd').classList.add('active');
+
+        function showToast(msg, isError = false) {
+            const t = document.getElementById('toast');
+            t.style.display = 'block';
+            t.style.background = isError ? '#ef4444' : '#10b981';
+            t.innerText = msg;
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+    </script>
+</body>
+</html>
